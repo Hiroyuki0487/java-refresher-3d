@@ -3,3 +3,4 @@ tests/
 DEPLOY.md
 README.md
 wrangler.toml
+.vscode/
