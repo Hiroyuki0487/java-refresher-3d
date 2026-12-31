@@ -75,8 +75,9 @@ show original wording — by design.
 ## Notes / parked ideas
 
 - Mobile: analog joystick + Jump/Dash/Open clear above nav keys, pinch
-  zoom, tap crystal, landscape plays best. Stephen's A16 finger test
-  pending as of 2026-12-30.
+  zoom (far out = whole-world overview, view only), tap crystal,
+  tap ground to walk there (v1.1, routes across bridges), landscape
+  plays best. Stephen's A16 finger test pending as of 2026-12-30.
 - Content focus (checked 2026-12-30): Java 17+21 main event, 8/11 legacy
   awareness, 25 emerging LTS, 16 dead non-LTS. Possible v1.1 rebalance.
 - Repo layout: Stephen would prefer his Application-Projects/DevProjects

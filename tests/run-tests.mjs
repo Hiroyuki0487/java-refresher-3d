@@ -14,6 +14,8 @@ import {
   onRequest, onRequestPost,
 } from '../functions/api/rephrase.js';
 import { joystickVector, clampJoystickOffset, pinchTargetDistance } from '../touch.js';
+import { planRoute, groundAt } from '../pathfind.js';
+import { ISLAND_LAYOUT, computeBridges } from '../world.js';
 
 let passed = 0;
 function check(name, fn) {
@@ -328,6 +330,77 @@ await check('pinchTargetDistance zooms in/out and clamps', () => {
   assert.equal(pinchTargetDistance(20, 100, 200), 10); // spread = zoom in
   assert.equal(pinchTargetDistance(20, 200, 100), 34); // pinch = zoom out, clamped
   assert.equal(pinchTargetDistance(20, 0, 100), 20);   // degenerate input is safe
+});
+
+
+// ---------------- tap-to-move routing ----------------
+const BRIDGES = computeBridges();
+function assertRouteWalkable(start, route) {
+  assert.ok(route, 'route exists');
+  let from = start;
+  for (const w of route.waypoints) {
+    const segLen = Math.hypot(w.x - from.x, w.z - from.z);
+    const steps = Math.max(1, Math.ceil(segLen / 0.3));
+    for (let s = 0; s <= steps; s++) {
+      const x = from.x + (w.x - from.x) * (s / steps);
+      const z = from.z + (w.z - from.z) * (s / steps);
+      assert.ok(groundAt(x, z, ISLAND_LAYOUT, BRIDGES), `ground at ${x.toFixed(1)},${z.toFixed(1)}`);
+    }
+    from = w;
+  }
+}
+
+await check('tap-to-move: same island goes direct, destination clamped inside rim', () => {
+  const start = { x: 0, z: 5 };
+  const route = planRoute(start, { x: 6, z: -4 }, ISLAND_LAYOUT, BRIDGES);
+  assertRouteWalkable(start, route);
+  assert.equal(route.waypoints.length, 1);
+  const rim = planRoute(start, { x: 14.4, z: 0 }, ISLAND_LAYOUT, BRIDGES);
+  assert.ok(Math.hypot(rim.destination.x, rim.destination.z) <= 14.5 - 0.8);
+});
+
+await check('tap-to-move: cross one bridge and multiple islands in chain order', () => {
+  const start = { x: 0, z: 5 };
+  const one = planRoute(start, { x: 32, z: -16 }, ISLAND_LAYOUT, BRIDGES);
+  assertRouteWalkable(start, one);
+  assert.ok(one.waypoints.length >= 4);
+  const all = planRoute(start, { x: 126, z: -2 }, ISLAND_LAYOUT, BRIDGES);
+  assertRouteWalkable(start, all);
+  const back = planRoute({ x: 126, z: 3 }, { x: 0, z: 0 }, ISLAND_LAYOUT, BRIDGES);
+  assertRouteWalkable({ x: 126, z: 3 }, back);
+  // x generally increases island to island (no ocean shortcut)
+  const xs = all.waypoints.map(w => w.x);
+  assert.ok(xs[xs.length - 1] > 120);
+});
+
+await check('tap-to-move: tapping a bridge stops on that bridge', () => {
+  const b = BRIDGES[1];
+  const mid = { x: (b.start[0] + b.end[0]) / 2, z: (b.start[2] + b.end[2]) / 2 };
+  const start = { x: 0, z: 5 };
+  const route = planRoute(start, mid, ISLAND_LAYOUT, BRIDGES);
+  assertRouteWalkable(start, route);
+  const g = groundAt(route.destination.x, route.destination.z, ISLAND_LAYOUT, BRIDGES);
+  assert.equal(g.kind, 'bridge');
+  assert.equal(g.bridgeIndex, 1);
+  // Already on that bridge: walk along it, even from its edge.
+  const edgeStart = { x: mid.x, z: mid.z + 2.0 };
+  const along = planRoute(edgeStart, { x: b.end[0], z: b.end[2] }, ISLAND_LAYOUT, BRIDGES);
+  assertRouteWalkable(edgeStart, along);
+});
+
+await check('tap-to-move: rim start routes inward first, ocean tap rejected', () => {
+  const rimStart = { x: -14.2, z: 0 };
+  const route = planRoute(rimStart, { x: 64, z: 2 }, ISLAND_LAYOUT, BRIDGES);
+  assertRouteWalkable(rimStart, route);
+  assert.ok(Math.hypot(route.waypoints[0].x, route.waypoints[0].z) < 13.5, 'first step inward');
+  assert.equal(planRoute({ x: 0, z: 5 }, { x: 16, z: 22 }, ISLAND_LAYOUT, BRIDGES), null);
+  assert.equal(planRoute({ x: 0, z: 5 }, { x: 63, z: -60 }, ISLAND_LAYOUT, BRIDGES), null);
+  assert.equal(planRoute({ x: 16, z: 22 }, { x: 0, z: 0 }, ISLAND_LAYOUT, BRIDGES), null);
+});
+
+await check('pinch zoom reaches overview range when max raised', () => {
+  assert.equal(pinchTargetDistance(34, 200, 50, 9.5, 210), 136);
+  assert.equal(pinchTargetDistance(200, 200, 50, 9.5, 210), 210);
 });
 
 console.log(`\nAll ${passed} checks passed.`);

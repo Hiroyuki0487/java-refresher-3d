@@ -18,6 +18,17 @@ import {
 import { isRephraseable, fetchRephrased } from './rephrase.js';
 import { JVM_ODYSSEY_VERSION } from './version.js';
 import { joystickVector, clampJoystickOffset, pinchTargetDistance } from './touch.js';
+import { planRoute, projectOnBridge } from './pathfind.js';
+
+// Camera zoom: normal play range is 9.5-34 (unchanged feel). Zooming
+// past OVERVIEW_DIST keeps going out to CAM_MAX_DIST for a whole-world
+// overview; there the camera focus blends to the world center and
+// tap-to-move is view-only.
+const CAM_MIN_DIST = 9.5;
+const CAM_PLAY_MAX_DIST = 34;
+const CAM_MAX_DIST = 210;
+const OVERVIEW_DIST = 42;
+const WORLD_CENTER = [63, 4, -6];
 
 const TRACK_ORDER = ['beginner', 'fullstack', 'pro'];
 const TRACK_META = {
@@ -156,6 +167,9 @@ const keys = new Set();
 // Analog touch movement (x right, y down/backward), set by the joystick.
 const touchMove = { x: 0, y: 0, magnitude: 0 };
 let touchPointerId = null; // pointer currently driving the joystick
+// Active tap-to-move route: { waypoints, index, destination } or null.
+let tapMove = null;
+let overviewToastAt = 0;
 const coarsePointerQuery = window.matchMedia('(pointer: coarse)');
 let touchUIEnabled = coarsePointerQuery.matches;
 let activeNode = null;
@@ -321,8 +335,19 @@ function syncTouchControls() {
   }
 }
 
+function cancelTapMove() {
+  tapMove = null;
+  hidePathMarkers();
+}
+
+function hidePathMarkers() {
+  for (const d of world.pathDots) d.visible = false;
+  world.destRing.visible = false;
+}
+
 function doJump() {
   if (mode !== 'play' || !player.onGround) return false;
+  cancelTapMove();
   player.vel[1] = 10.6;
   player.onGround = false;
   sfx.jump();
@@ -332,6 +357,7 @@ function doJump() {
 
 function doDash() {
   if (mode !== 'play' || player.dashCooldown > 0) return false;
+  cancelTapMove();
   player.dashTimer = 0.22;
   player.dashCooldown = 0.95;
   sfx.dash();
@@ -585,6 +611,7 @@ function sampleGround(x, z) {
 function teleportToIsland(idx) {
   const isl = ISLAND_LAYOUT[idx];
   if (!isl) return;
+  cancelTapMove();
   player.pos = [isl.center[0], isl.center[1] + 0.5, isl.center[2] + 5.2];
   player.vel = [0, 0, 0];
   player.currentIsland = idx;
@@ -834,6 +861,7 @@ function renderCode(code, { clickableBug = false, allowBlank = false } = {}) {
 }
 
 function openChallengeNode(node, { viaReview = false } = {}) {
+  cancelTapMove();
   activeNode = node;
   mode = 'modal';
   keys.clear();
@@ -1643,7 +1671,104 @@ function pickNodeAt(clientX, clientY) {
       bestNode = n;
     }
   }
-  if (bestNode) openChallengeNode(bestNode);
+  if (bestNode) {
+    openChallengeNode(bestNode);
+    return true;
+  }
+  return false;
+}
+
+// Ray vs island/bridge ground planes: nearest walkable point tapped,
+// or null for ocean/sky.
+function pickGroundAt(clientX, clientY) {
+  const ray = engine.screenToRay(clientX, clientY);
+  if (!ray || ray.dir[1] >= -0.02) return null;
+  let best = null;
+  const consider = (t) => {
+    if (!(t > 0)) return;
+    const x = ray.origin[0] + ray.dir[0] * t;
+    const z = ray.origin[2] + ray.dir[2] * t;
+    if (!best || t < best.t) best = { x, z, t };
+  };
+  for (const isl of ISLAND_LAYOUT) {
+    const t = (isl.center[1] - ray.origin[1]) / ray.dir[1];
+    if (t > 0) {
+      const x = ray.origin[0] + ray.dir[0] * t;
+      const z = ray.origin[2] + ray.dir[2] * t;
+      if (Math.hypot(x - isl.center[0], z - isl.center[2]) <= isl.radius) consider(t);
+    }
+  }
+  for (const b of world.bridges) {
+    const midY = (b.start[1] + b.end[1]) / 2;
+    const t = (midY - ray.origin[1]) / ray.dir[1];
+    if (t > 0) {
+      const x = ray.origin[0] + ray.dir[0] * t;
+      const z = ray.origin[2] + ray.dir[2] * t;
+      const proj = projectOnBridge(x, z, b);
+      if (proj.lateral <= b.width && proj.tRaw >= 0 && proj.tRaw <= 1) consider(t);
+    }
+  }
+  return best;
+}
+
+function handleTap(clientX, clientY) {
+  if (cam.targetDist > OVERVIEW_DIST) {
+    const now = performance.now();
+    if (now - overviewToastAt > 1800) {
+      overviewToastAt = now;
+      showToast('Overview — zoom in to move');
+    }
+    return;
+  }
+  if (pickNodeAt(clientX, clientY)) return; // crystal tap unchanged
+  if (!player.onGround && player.vel[1] < -5) return; // falling: taps don't steer
+  const ground = pickGroundAt(clientX, clientY);
+  if (!ground) return; // ocean/sky
+  const route = planRoute(
+    { x: player.pos[0], z: player.pos[2] },
+    { x: ground.x, z: ground.z },
+    ISLAND_LAYOUT,
+    world.bridges,
+  );
+  if (!route) return;
+  tapMove = { waypoints: route.waypoints, index: 0, destination: route.destination };
+  layoutPathMarkers(performance.now() * 0.001);
+}
+
+// Lay pooled dots along the remaining route + ring at destination.
+function layoutPathMarkers(nowSec) {
+  if (!tapMove) { hidePathMarkers(); return; }
+  const pts = [{ x: player.pos[0], z: player.pos[2] },
+    ...tapMove.waypoints.slice(tapMove.index)];
+  let dotIdx = 0;
+  let carry = 0.9; // first dot a little ahead of DukeBot
+  for (let s = 0; s < pts.length - 1 && dotIdx < world.pathDots.length; s++) {
+    const a = pts[s];
+    const b = pts[s + 1];
+    const segLen = Math.hypot(b.x - a.x, b.z - a.z);
+    let d = carry;
+    while (d < segLen && dotIdx < world.pathDots.length) {
+      const t = d / segLen;
+      const x = a.x + (b.x - a.x) * t;
+      const z = a.z + (b.z - a.z) * t;
+      const g = sampleGround(x, z);
+      const dot = world.pathDots[dotIdx++];
+      dot.visible = g.y !== null;
+      if (g.y !== null) dot.pos = [x, g.y + 0.07, z];
+      d += 1.7;
+    }
+    carry = d - segLen;
+  }
+  for (; dotIdx < world.pathDots.length; dotIdx++) world.pathDots[dotIdx].visible = false;
+  const dest = tapMove.destination;
+  const gd = sampleGround(dest.x, dest.z);
+  world.destRing.visible = gd.y !== null;
+  if (gd.y !== null) {
+    const pulse = 1.05 + Math.sin(nowSec * 5) * 0.12;
+    world.destRing.pos = [dest.x, gd.y + 0.08, dest.z];
+    world.destRing.scale = [pulse, 1, pulse];
+    world.destRing.rot = [0, nowSec * 1.4, 0];
+  }
 }
 
 function orbitBy(dx, dy) {
@@ -1690,7 +1815,7 @@ canvas.addEventListener('pointermove', (e) => {
   if (cam.pointers.size >= 2) {
     const pts = [...cam.pointers.values()];
     const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
-    cam.targetDist = pinchTargetDistance(cam.pinchStartTarget, cam.pinchStartDist, dist);
+    cam.targetDist = pinchTargetDistance(cam.pinchStartTarget, cam.pinchStartDist, dist, CAM_MIN_DIST, CAM_MAX_DIST);
     const midX = (pts[0].x + pts[1].x) / 2;
     const midY = (pts[0].y + pts[1].y) / 2;
     orbitBy(midX - cam.pinchMidX, midY - cam.pinchMidY);
@@ -1726,7 +1851,7 @@ function endCanvasPointer(e, { cancelled = false } = {}) {
   if (cam.pointers.size === 0) {
     cam.dragging = false;
     if (!cancelled && !wasPinching && !cam.dragMoved && mode === 'play') {
-      pickNodeAt(e.clientX, e.clientY);
+      handleTap(e.clientX, e.clientY);
     }
   }
 }
@@ -1799,6 +1924,7 @@ bindTouchButton(touchInteractBtn, () => {
 // Never leave movement/camera stuck if the browser steals the gesture,
 // the tab hides, or the phone rotates mid-press.
 function resetAllInput() {
+  cancelTapMove();
   keys.clear();
   resetTouchMove();
   cam.pointers.clear();
@@ -1815,7 +1941,9 @@ window.addEventListener('orientationchange', () => {
 });
 
 canvas.addEventListener('wheel', (e) => {
-  cam.targetDist = Math.max(9.5, Math.min(34, cam.targetDist + e.deltaY * 0.015));
+  const boost = Math.max(1, cam.targetDist / CAM_PLAY_MAX_DIST);
+  cam.targetDist = Math.max(CAM_MIN_DIST,
+    Math.min(CAM_MAX_DIST, cam.targetDist + e.deltaY * 0.015 * boost));
 }, { passive: true });
 
 // Prevent context menu on right-drag
@@ -1850,6 +1978,49 @@ function update(dt, nowSec) {
     if (touchMove.magnitude > 0) {
       moveX += fwdX * -touchMove.y + rightX * touchMove.x;
       moveZ += fwdZ * -touchMove.y + rightZ * touchMove.x;
+    }
+
+    // Tap-to-move: manual input always wins and cancels the route.
+    if (tapMove) {
+      if (Math.hypot(moveX, moveZ) > 0.01 || player.dashTimer > 0 || (!player.onGround && player.vel[1] < -5)) {
+        cancelTapMove();
+      } else {
+        // Advance past reached waypoints.
+        while (tapMove && tapMove.index < tapMove.waypoints.length) {
+          const w = tapMove.waypoints[tapMove.index];
+          const d = Math.hypot(w.x - player.pos[0], w.z - player.pos[2]);
+          const isFinal = tapMove.index === tapMove.waypoints.length - 1;
+          if (d < (isFinal ? 0.35 : 0.55)) tapMove.index++;
+          else break;
+        }
+        if (!tapMove || tapMove.index >= tapMove.waypoints.length) {
+          const dest = tapMove?.destination;
+          cancelTapMove();
+          if (dest) {
+            const gd = sampleGround(dest.x, dest.z);
+            if (gd.y !== null) {
+              engine.spawnBurst([dest.x, gd.y + 0.4, dest.z], [0.45, 0.95, 1.0], 10, 2.6, 0.35);
+            }
+          }
+        } else {
+          const w = tapMove.waypoints[tapMove.index];
+          const dx = w.x - player.pos[0];
+          const dz = w.z - player.pos[2];
+          const d = Math.hypot(dx, dz) || 1;
+          // Safety net: never step onto non-ground, whatever the route says.
+          const step = Math.min(d, 0.9);
+          const ahead = sampleGround(
+            player.pos[0] + (dx / d) * step,
+            player.pos[2] + (dz / d) * step,
+          );
+          if (ahead.y === null) {
+            cancelTapMove();
+          } else {
+            moveX = (dx / d) * 0.9;
+            moveZ = (dz / d) * 0.9;
+          }
+        }
+      }
     }
 
     const rawLen = Math.hypot(moveX, moveZ);
@@ -1927,6 +2098,7 @@ function update(dt, nowSec) {
     } else {
       interactPrompt.classList.add('hidden');
     }
+    if (tapMove) layoutPathMarkers(nowSec);
   } else {
     interactPrompt.classList.add('hidden');
   }
@@ -2010,16 +2182,27 @@ function update(dt, nowSec) {
     cam.shake = Math.max(0, cam.shake - dt * 1.2);
     const shX = (Math.random() - 0.5) * cam.shake * 0.8;
     const shY = (Math.random() - 0.5) * cam.shake * 0.8;
+    // Overview: past OVERVIEW_DIST the focus blends from DukeBot to the
+    // world center so all five islands frame up; zooming back in
+    // reverses it. Normal play range is untouched (blend = 0).
+    const blendRaw = Math.max(0, Math.min(1, (cam.dist - OVERVIEW_DIST) / 55));
+    const blend = blendRaw * blendRaw * (3 - 2 * blendRaw);
+    engine.far = cam.dist > OVERVIEW_DIST ? 900 : 420;
+    const focus = [
+      player.pos[0] + (WORLD_CENTER[0] - player.pos[0]) * blend,
+      player.pos[1] + (WORLD_CENTER[1] - player.pos[1]) * blend,
+      player.pos[2] + (WORLD_CENTER[2] - player.pos[2]) * blend,
+    ];
     const horiz = Math.cos(cam.pitch) * cam.dist;
     const desiredPos = [
-      player.pos[0] + Math.sin(cam.yaw) * horiz + shX,
-      player.pos[1] + 1.8 + Math.sin(cam.pitch) * cam.dist + shY,
-      player.pos[2] + Math.cos(cam.yaw) * horiz,
+      focus[0] + Math.sin(cam.yaw) * horiz + shX,
+      focus[1] + 1.8 + Math.sin(cam.pitch) * cam.dist + shY,
+      focus[2] + Math.cos(cam.yaw) * horiz,
     ];
     engine.camPos[0] += (desiredPos[0] - engine.camPos[0]) * Math.min(1, dt * 8);
     engine.camPos[1] += (desiredPos[1] - engine.camPos[1]) * Math.min(1, dt * 8);
     engine.camPos[2] += (desiredPos[2] - engine.camPos[2]) * Math.min(1, dt * 8);
-    const target = [player.pos[0], player.pos[1] + 1.4, player.pos[2]];
+    const target = [focus[0], focus[1] + 1.4 * (1 - blend), focus[2]];
     engine.camTarget[0] += (target[0] - engine.camTarget[0]) * Math.min(1, dt * 10);
     engine.camTarget[1] += (target[1] - engine.camTarget[1]) * Math.min(1, dt * 10);
     engine.camTarget[2] += (target[2] - engine.camTarget[2]) * Math.min(1, dt * 10);

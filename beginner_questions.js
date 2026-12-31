@@ -18,7 +18,7 @@ export const BEGINNER_DISTRICTS = [
         kind: 'fill',
         xp: 100,
         title: 'Declaring Your First Variable',
-        lesson: 'In Java, every variable needs a type before its name: `int` for whole numbers, `double` for decimals, `boolean` for true/false, and `String` for text.',
+        lesson: 'A variable is a named box for a value, written as `type name = value;` (`=` puts the value in, `;` ends the instruction). Java needs the type first: `int` for whole numbers, `double` for decimals, `boolean` for `true`/`false`, and `String` for text. Ignore the `class`/`main` wrapper lines for now — the boss at the end of this island explains them.',
         prompt: 'Fill in the Java type for a whole number (no decimal point).',
         code: `public class Main {
     public static void main(String[] args) {
@@ -31,7 +31,7 @@ export const BEGINNER_DISTRICTS = [
         blankPlaceholder: 'Java type',
         accepted: ['int'],
         hint: '3-letter type used for whole numbers like 3, 42, or -7.',
-        explanation: '`int` stores whole numbers (32-bit integers). Use `double` for decimals like `5.5`, `boolean` for `true`/`false`, and `String` (capital S!) for text in double quotes.',
+        explanation: '`int` stores whole numbers (32-bit integers). Use `double` for decimals like `5.5`, `boolean` for `true`/`false`, and `String` (capital S!) for text in double quotes. Java is compiled — checked and translated before it runs — so a wrong type is a compile error, caught before the program starts.',
         modernTip: 'In Java, text literals ALWAYS use double quotes `"Duke"` — single quotes `\'D\'` are only for a single `char`.'
       },
       {
@@ -41,7 +41,7 @@ export const BEGINNER_DISTRICTS = [
         kind: 'mcq',
         xp: 100,
         title: 'System.out.println Basics',
-        lesson: '`System.out.print()` stays on the same line, while `System.out.println()` prints a value and then moves to a new line.',
+        lesson: 'The console is the text output area. `System.out.print()` stays on the same line, while `System.out.println()` prints, then moves to a new line. With text, `+` glues pieces together, but parentheses do the maths first: `"Level " + (1 + 1)` glues `"Level "` to `2`.',
         prompt: 'What does this code print to the console?',
         code: `System.out.print("Hello ");
 System.out.println("Java!");
@@ -63,7 +63,7 @@ System.out.println("Level " + (1 + 1));`,
         kind: 'mcq',
         xp: 100,
         title: 'Making Decisions with if / else if',
-        lesson: 'Java checks `if` and `else if` conditions from top to bottom and runs ONLY the FIRST block whose condition is `true`.',
+        lesson: 'An `if` runs its `{ ... }` block only when its condition (the test in parentheses) is `true`. `>=` means "at least", so `score >= 90` asks "is score 90 or more?" Java checks `if`, then `else if`, top to bottom and runs ONLY the FIRST true block; `else` is the fallback if none match.',
         prompt: 'What gets printed when `score = 85`?',
         code: `int score = 85;
 if (score >= 90) {
@@ -85,7 +85,7 @@ if (score >= 90) {
         kind: 'mcq',
         xp: 110,
         title: 'Counting with a for Loop',
-        lesson: 'A `for` loop has 3 parts: `start; keepGoingWhile; step`. Remember `< 3` stops BEFORE `3`!',
+        lesson: 'A `for` loop repeats its block. Its 3 parts are `start; keep going while this is true; step after each round`. Here `i` is a counter starting at `0`, `i < 3` keeps it going below `3`, and `i++` means `i = i + 1`.',
         prompt: 'What does this loop print?',
         code: `for (int i = 0; i < 3; i++) {
     System.out.print(i + " ");
@@ -107,7 +107,7 @@ if (score >= 90) {
         kind: 'bug',
         xp: 110,
         title: 'Watch Out for Array Index 0!',
-        lesson: 'An array of length 3 has valid indexes `0`, `1`, and `2`. Accessing index `3` throws `ArrayIndexOutOfBoundsException`.',
+        lesson: 'An array is an ordered row of values of one type: `String[] pets = {"Cat", "Dog", "Bird"}`. You read a slot with square brackets, `pets[0]`, and positions (indexes) count from `0`, so length 3 means indexes `0`, `1`, `2`. `pets.length` is the count (`3`). Asking for index `3` crashes with an error called `ArrayIndexOutOfBoundsException`.',
         prompt: 'Click the line that crashes with `ArrayIndexOutOfBoundsException`.',
         code: `String[] pets = {"Cat", "Dog", "Bird"};
 System.out.println(pets.length);
@@ -124,7 +124,7 @@ System.out.println(pets[3]);`,
         kind: 'fill',
         xp: 110,
         title: 'Returning a Value from a Method',
-        lesson: 'A method specifies what type it hands back (like `int` or `String`, or `void` for nothing) and uses a keyword to send that value back to the caller.',
+        lesson: 'A method is a named, reusable block of code. In `int add(int a, int b)`, the `int` before the name is the type it hands back, and `a`/`b` are its inputs (parameters). `void` means it hands back nothing. One keyword sends the result back to the caller — the code that called the method.',
         prompt: 'Fill in the keyword that sends `a + b` back from the `add` method.',
         code: `public static int add(int a, int b) {
     ___ a + b;
@@ -155,7 +155,7 @@ System.out.println(pets[3]);`,
             'private void init()'
           ],
           answer: 1,
-          explanation: 'The JVM looks for `public static void main(String[] args)` as the entry point to start running your program.'
+          explanation: '`public static void main(String[] args)` is the exact starting method the JVM (the program that runs Java) looks for. Word by word: `public` = callable from outside, `static` = belongs to the class, `void` = returns nothing, `String[] args` = any text inputs typed when launching. A `public class Hello` also lives in a file named `Hello.java`.'
         },
         {
           kind: 'fill',
@@ -202,7 +202,7 @@ while (count < 2) {
         kind: 'fill',
         xp: 120,
         title: 'Turning a Class into an Object',
-        lesson: 'A `class` is a blueprint (like a cookie cutter). You create a real object from it using the keyword `new` followed by the class name and `()`.',
+        lesson: 'A `class` is a blueprint (like a cookie cutter). You create a real object from it using the keyword `new` followed by the class name and `()`. A variable declared inside the class (`String name;`) is a field — data each object carries — and a dot reaches into an object: `buddy.name` is the name stored in buddy.',
         prompt: 'Fill in the keyword that creates a brand-new `Dog` object.',
         code: `public class Dog {
     String name;
@@ -223,7 +223,7 @@ buddy.name = "Buddy";`,
         kind: 'mcq',
         xp: 120,
         title: 'Using `this` Inside a Constructor',
-        lesson: 'A constructor has the exact same name as the class and sets up initial fields. `this.name` means "the field on THIS object", distinguishing it from the parameter `name`.',
+        lesson: 'A constructor is setup code that runs when `new` creates an object; it has the exact same name as the class and no return type. Values passed in, like `"Alex"`, are arguments; the variables receiving them in the parentheses are parameters. `this.name` means the field on THIS object, distinguishing it from the parameter `name`.',
         prompt: 'What does this code print?',
         code: `class Player {
     String name;
@@ -245,7 +245,7 @@ System.out.println(p.name);`,
         kind: 'mcq',
         xp: 120,
         title: 'Why Mark Fields `private`?',
-        lesson: 'Encapsulation means keeping an object\'s internal data `private` and exposing clean `public` methods (getters/setters) so nobody can put invalid data inside.',
+        lesson: 'An access modifier (`public`, `private`) controls who may touch a field or method. Encapsulation means keeping internal data `private` and offering `public` methods instead: a getter reads a value (`getBalance()`), a setter changes it safely. That way nobody can sneak invalid data in.',
         prompt: 'Which access modifier hides a field so ONLY code inside the same class can touch it directly?',
         code: `public class BankAccount {
     ??? double balance;
@@ -292,7 +292,7 @@ class Cat ___ Animal {
         kind: 'mcq',
         xp: 130,
         title: 'Customizing Inherited Behavior',
-        lesson: 'A child class can replace a parent\'s method with its own version. Adding `@Override` lets Java double-check your spelling.',
+        lesson: 'A child class can replace (override) a parent method with its own version; `@Override` asks Java to double-check the spelling. A variable typed as the parent can hold a child object — `Animal a = new Dog();` — and Java runs the method of the real object inside, not the variable type.',
         prompt: 'What gets printed?',
         code: `class Animal {
     void speak() { System.out.println("..."); }
@@ -315,7 +315,7 @@ a.speak();`,
         kind: 'bug',
         xp: 120,
         title: 'Fixing Ugly Object Prints',
-        lesson: 'When you pass an object to `System.out.println(book)`, Java calls `book.toString()`. By default, it prints something ugly like `Book@4a574795` unless you override it!',
+        lesson: 'When you pass an object to `System.out.println(book)`, Java calls `book.toString()`. By default, it prints something ugly like `Book@4a574795` unless you override it! Remember: text in double quotes is printed literally, while a variable name outside quotes inserts its value.',
         prompt: 'Click the line inside `toString()` that forgets to include the book\'s title.',
         code: `class Book {
     String title;
@@ -347,7 +347,7 @@ Car c2 = new Car();`,
         },
         {
           kind: 'fill',
-          lesson: '`static` fields or methods belong to the CLASS itself rather than one specific object.',
+          lesson: 'Most fields and methods belong to each object, so you need `new` before using them. A `static` one belongs to the CLASS itself, shared by all objects, so you call it through the class name with a dot — no object needed.',
           prompt: 'Stage 2/3 — What keyword lets you call `MathHelper.doubleIt(5)` without writing `new MathHelper()`?',
           code: `public class MathHelper {
     public ___ int doubleIt(int n) {
@@ -397,7 +397,7 @@ Car c2 = new Car();`,
         kind: 'bug',
         xp: 120,
         title: 'Always Compare Strings with .equals()',
-        lesson: 'For numbers like `int`, use `==`. For `String` text, ALWAYS use `.equals()` so Java compares the actual letters instead of memory addresses!',
+        lesson: '`Scanner` reads keyboard input: `new Scanner(System.in)` connects it to the keyboard and `sc.nextLine()` waits for the user to type a line and press Enter. (In a real file this needs `import java.util.Scanner;` at the top — snippets here omit imports.) For numbers use `==`, but for `String` text ALWAYS use `.equals()` so Java compares the actual letters, not memory addresses!',
         prompt: 'Click the line that compares two Strings the wrong way.',
         code: `Scanner sc = new Scanner(System.in);
 String answer = sc.nextLine();
@@ -432,7 +432,7 @@ System.out.println(word);`,
         kind: 'fill',
         xp: 130,
         title: 'Growing Lists with ArrayList',
-        lesson: 'Unlike fixed-size arrays, an `ArrayList` can grow and shrink! Use `.add(item)` to add, `.get(i)` to read, and `.size()` to count items.',
+        lesson: 'Unlike fixed-size arrays, an `ArrayList` grows and shrinks. `ArrayList<String>` means "a list holding Strings" — the type in `< >` says what may go in, and the empty `<>` on the right lets Java infer it. Use `.add(item)` to add, `.get(i)` to read, and `.size()` to count.',
         prompt: 'Fill in the method name to add `"Pizza"` to the `foods` list.',
         code: `ArrayList<String> foods = new ArrayList<>();
 foods.___("Pizza");
@@ -450,7 +450,7 @@ System.out.println(foods.size()); // prints 1`,
         kind: 'mcq',
         xp: 130,
         title: 'Key-Value Lookup with HashMap',
-        lesson: 'A `HashMap<Key, Value>` is like a dictionary: store pairs with `.put(key, value)` and look them up instantaneously with `.get(key)`.',
+        lesson: 'A `HashMap<Key, Value>` is like a dictionary: `.put(key, value)` stores a pair and `.get(key)` looks it up by key. Here keys are `String` names and values are `Integer` — the object form of `int`, needed because `< >` types must be objects, not basic built-in (primitive) types like `int`.',
         prompt: 'What does this print?',
         code: `HashMap<String, Integer> scores = new HashMap<>();
 scores.put("Sam", 50);
@@ -469,7 +469,7 @@ System.out.println(scores.get("Sam"));`,
         kind: 'fill',
         xp: 120,
         title: 'Clean Looping Over Lists',
-        lesson: 'When you want every item in a list or array, the enhanced for-each loop reads like plain English: `for (String name : names)`.',
+        lesson: '`List<String>` is a list of text and `List.of(...)` builds one from the items given. When you want every item in a list or array, the enhanced for-each loop reads like plain English: `for (String name : names)` — no counter, no indexes.',
         prompt: 'What single punctuation character separates the item variable from the list?',
         code: `List<String> colors = List.of("Red", "Green", "Blue");
 for (String color ___ colors) {
@@ -488,7 +488,7 @@ for (String color ___ colors) {
         kind: 'mcq',
         xp: 130,
         title: 'Handling Errors Gracefully',
-        lesson: 'Wrap risky code (like parsing text into a number or opening a file) in a `try { ... } catch (...) { ... }` block so your app recovers instead of crashing.',
+        lesson: 'Risky code goes in `try { ... }`; if it fails, Java jumps to a matching `catch` instead of crashing. `Integer.parseInt("abc")` tries to convert (parse) text into a whole number and signals failure by throwing a `NumberFormatException` — an error object, caught here as `e`.',
         prompt: 'What does this print when given `"abc"`?',
         code: `try {
     int num = Integer.parseInt("abc");
@@ -565,7 +565,7 @@ list.add("Java");`,
         kind: 'mcq',
         xp: 140,
         title: 'Cleaner Modern switch (Java 14+)',
-        lesson: 'Modern arrow `switch` uses `->` instead of `:` and NEVER falls through to the next case — no more forgetting `break;`!',
+        lesson: 'A `switch` compares one value against options: here it checks `day` against each `case`, runs the matching one, and `default` covers no match. The modern arrow form `case 6, 7 -> "Weekend"` produces a value (assigned to `type`) and stops there — it never falls through into the next case, so no `break;` is needed.',
         prompt: 'What does this code print?',
         code: `int day = 6;
 String type = switch (day) {
@@ -605,7 +605,7 @@ System.out.println(type);`,
         kind: 'fill',
         xp: 140,
         title: 'Signing a Contract with implements',
-        lesson: 'An `interface` lists method signatures (a contract) without dictating how they work. Classes sign that contract using `implements`.',
+        lesson: 'An `interface` is a contract: it lists method signatures — name, inputs, and return type, like `void play();` — with a semicolon instead of a body, saying WHAT must exist but not HOW. A class signs the contract with `implements` and must then write those methods itself.',
         prompt: 'Fill in the keyword so `Guitar` agrees to provide `play()`.',
         code: `interface Playable {
     void play();
@@ -630,7 +630,7 @@ class Guitar ___ Playable {
         kind: 'mcq',
         xp: 140,
         title: 'Short Functions with Lambdas (->)',
-        lesson: 'A lambda is a tiny inline function: `(inputs) -> result`. For example, `n -> n * 2` takes `n` and returns `n * 2`.',
+        lesson: 'A lambda is a tiny inline function: `(inputs) -> result`, so `n -> n < 0` tests one number and answers true/false. `removeIf(...)` runs that test on every item and removes the ones where it answers `true`.',
         prompt: 'What does `list.removeIf(n -> n < 0);` do?',
         code: `List<Integer> nums = new ArrayList<>(List.of(4, -2, 7, -5));
 nums.removeIf(n -> n < 0);
@@ -647,7 +647,7 @@ System.out.println(nums);`,
         kind: 'mcq',
         xp: 150,
         title: 'Filtering & Transforming with Streams',
-        lesson: 'Streams let you chain data steps like a pipeline: `.filter(...)` keeps matching items, `.map(...)` transforms each item, and `.toList()` collects the results!',
+        lesson: 'Streams chain data steps like a pipeline: `.stream()` starts it, `.filter(...)` keeps matching items, `.map(...)` transforms each item, and `.toList()` collects the results. `%` gives the remainder after division, so `n % 2 == 0` means "n divides evenly by 2" — n is even.',
         prompt: 'What does this Stream pipeline produce?',
         code: `List<Integer> out = List.of(1, 2, 3, 4).stream()
     .filter(n -> n % 2 == 0)
@@ -666,7 +666,7 @@ System.out.println(out);`,
         kind: 'mcq',
         xp: 140,
         title: 'Less Typing with `var` (Java 10+)',
-        lesson: '`var` lets Java figure out a local variable\'s type automatically from the right-hand side — Java is STILL strictly typed!',
+        lesson: 'Java is compiled: code is checked and translated before running, and mistakes found then are compile errors. `var` lets Java work out a local variable type from the right-hand side so you type less — but that type is then fixed; Java stays strictly typed.',
         prompt: 'What happens on the second line below?',
         code: `var name = "Duke";
 name = 42;`,
@@ -717,7 +717,7 @@ name = 42;`,
     ???;`,
           options: ["''' (3 single quotes)", '""" (3 double quotes)', '``` (3 backticks)', '<<<'],
           answer: 1,
-          explanation: 'Java text blocks use triple double quotes `"""` — awesome for SQL queries, JSON templates, and HTML snippets!'
+          explanation: 'Java text blocks use triple double quotes `"""` (three in a row), so you can write real line breaks instead of `\\n`, the escape code for a new line — handy for SQL, JSON, and HTML.'
         }
       ]
     }
@@ -739,7 +739,7 @@ name = 42;`,
         kind: 'fill',
         xp: 150,
         title: 'One-Line Data Classes with record',
-        lesson: 'A Java `record` replaces 40 lines of getters, constructor, `equals()`, `hashCode()`, and `toString()` with ONE clean line!',
+        lesson: 'A `record` is a shortcut for a simple data-carrying class: one line gives you the constructor plus read methods, a readable `toString()`, and value-based `equals()` — code you would otherwise write by hand. Its values cannot change after creation (immutable), and you read them as `u.name()`, not `u.getName()`.',
         prompt: 'Complete the declaration for an immutable `User` data class.',
         code: `public ___ User(String name, int age) {}
 
@@ -758,7 +758,7 @@ System.out.println(u.name()); // prints Sam`,
         kind: 'mcq',
         xp: 150,
         title: 'Safer Return Values with Optional',
-        lesson: '`Optional<T>` is a small wrapper box that explicitly says "this value might be missing", reminding callers to provide a safe fallback.',
+        lesson: '`Optional<T>` is a wrapper box for a value that might be missing; `T` is a placeholder for the type inside, so `Optional<String>` may hold a String or be empty. `.orElse(fallback)` gives the value if present, otherwise the fallback — forcing callers to plan for the missing case.',
         prompt: 'What does this print?',
         code: `Optional<String> nick = Optional.empty();
 System.out.println(nick.orElse("Guest"));`,
@@ -774,7 +774,7 @@ System.out.println(nick.orElse("Guest"));`,
         kind: 'mcq',
         xp: 150,
         title: 'Building Strings Fast in a Loop',
-        lesson: 'Because `String` is immutable, doing `s += word` inside a huge loop creates thousands of throwaway copies. `StringBuilder` modifies one buffer in place!',
+        lesson: 'Because `String` is immutable, doing `s += word` inside a huge loop creates thousands of throwaway copies. `StringBuilder` modifies one buffer in place! `.append(x)` adds to the end and hands the builder back, so calls can chain: `sb.append(item).append(", ")`.',
         prompt: 'Which class should you use to assemble a big String inside a loop of 10,000 items?',
         code: `var sb = new ???();
 for (String item : items) {
@@ -782,7 +782,7 @@ for (String item : items) {
 }`,
         options: ['StringBuilder', 'Integer', 'HashMap', 'Object'],
         answer: 0,
-        explanation: '`StringBuilder` appends in O(1) amortized time without allocating thousands of temporary `String` objects, keeping memory usage tiny and speed blazing fast!',
+        explanation: '`StringBuilder` keeps growing one internal buffer instead of copying the whole text on every addition, so building a huge string stays fast and uses little memory. When done, `sb.toString()` gives the final `String`.',
         modernTip: 'For joining a simple list with commas, `String.join(", ", items)` is even cleaner!'
       },
       {
@@ -792,7 +792,7 @@ for (String item : items) {
         kind: 'mcq',
         xp: 150,
         title: 'Why Not Use `double` for Money?',
-        lesson: 'Binary floating-point (`double`) cannot represent `0.1` or `0.2` exactly (`0.1 + 0.2` becomes `0.30000000000000004`!).',
+        lesson: 'Binary floating-point (`double`) cannot represent `0.1` or `0.2` exactly (`0.1 + 0.2` becomes `0.30000000000000004`!). `float` has the same problem, only worse. Money needs a type that stores decimal digits exactly.',
         prompt: 'What type should professional Java apps use for prices and bank balances?',
         code: `// Calculating exact invoice totals`,
         options: ['double', 'float', 'BigDecimal (created from String)', 'char'],
@@ -807,7 +807,7 @@ for (String item : items) {
         kind: 'mcq',
         xp: 150,
         title: 'Closing Files Automatically',
-        lesson: 'Files and database connections must be closed after use so they don\'t leak. Putting them inside `try (...)` closes them automatically!',
+        lesson: 'Files and database connections must be closed after use so they don\'t leak. Putting them inside `try (...)` closes them automatically! Here `reader` is an object for reading the file at `path`, one line at a time.',
         prompt: 'What is the main benefit of `try (var reader = Files.newBufferedReader(path)) { ... }`?',
         code: `try (var reader = Files.newBufferedReader(path)) {
     return reader.readLine();
@@ -819,7 +819,7 @@ for (String item : items) {
           'It ignores all exceptions silently'
         ],
         answer: 1,
-        explanation: '**try-with-resources** guarantees `.close()` is called on any `AutoCloseable` resource (files, streams, JDBC connections) — zero manual `finally` boilerplate!',
+        explanation: '**try-with-resources** guarantees Java calls `close()` on the resource in the `try (...)` header when the block ends — normally or because of an error — so files and connections never leak, with no manual cleanup code to forget.',
         modernTip: 'You can open multiple resources separated by semicolons `;` inside the `try (...)` header.'
       },
       {
@@ -829,7 +829,7 @@ for (String item : items) {
         kind: 'fill',
         xp: 160,
         title: 'Running Work in the Background',
-        lesson: 'Threads let your Java app do multiple things at once (like serving two web users simultaneously). Pass a lambda to `Thread.ofVirtual().start(...)` in Java 21!',
+        lesson: 'A thread is a separate path of execution, letting your app do work in the background while the main path continues; Java 21 virtual threads (`Thread.ofVirtual()`) are lightweight threads made for this. You hand it a lambda — the task to run — and launch it with a method whose name means "begin". Afterwards `t.join()` makes the main path wait until that thread finishes.',
         prompt: 'Fill in the method name to launch the thread.',
         code: `Thread t = Thread.ofVirtual().___(() -> {
     System.out.println("Running in parallel!");
@@ -849,7 +849,7 @@ t.join();`,
       stages: [
         {
           kind: 'mcq',
-          lesson: 'Records, Lists, and Streams make modern Java super readable.',
+          lesson: '`List.of(...)` builds a read-only (immutable) list in one line: you can read its items, but not add or remove any afterwards. Records and Streams follow the same modern, readable style.',
           prompt: 'Stage 1/3 — Which line creates a clean, read-only list of three items in Java 9+?',
           code: `// Modern immutable list factory`,
           options: [
@@ -873,7 +873,7 @@ t.join();`,
         },
         {
           kind: 'mcq',
-          lesson: 'Congratulations — you\'ve rebuilt the core Java mental model!',
+          lesson: 'Two steps run your program: `javac` compiles `Hello.java` into bytecode in `Hello.class` (instructions for a virtual machine, not your CPU), then the JVM — Java Virtual Machine — executes that bytecode, frees memory of unused objects (garbage collection, GC), and speeds up frequently-run code while it runs (JIT, just-in-time compiling).',
           prompt: 'Stage 3/3 — What is the JVM\'s job when you run a compiled `.class` file?',
           code: `javac Hello.java  ->  Hello.class  ->  java Hello`,
           options: [

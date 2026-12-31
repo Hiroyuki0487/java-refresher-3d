@@ -23,16 +23,16 @@ A zero-dependency, offline-ready **3D WebGL game** designed to help rusty Java d
 
 | Action | Input |
 | --- | --- |
-| Move | `W` `A` `S` `D` or Arrow keys |
+| Move | `W` `A` `S` `D` or Arrow keys, or click/tap walkable ground (island or bridge) and DukeBot walks there — routes across bridges, never off an edge; manual input cancels |
 | Jump | `Space` |
 | Dash | `Shift` |
 | Rotate Camera | Right-drag / Left-drag or `Q` / `E` |
-| Zoom | Mouse wheel |
+| Zoom | Mouse wheel / pinch — zoom far out for a whole-world overview (view only; zoom back in to move) |
 | Open Monolith / Portal | Walk close & press `F` / `Enter`, **or click directly on any 3D node** |
 | District Map / Fast Travel | `M` |
 | Move (touch) | Left-thumb virtual joystick (analog — gentle push walks) |
 | Jump / Dash / Open (touch) | On-screen buttons, bottom-right |
-| Orbit / Zoom / Open (touch) | Drag / pinch / tap any 3D node |
+| Orbit / Zoom / Open (touch) | Drag / pinch / tap any 3D node; tap ground to walk there |
 | Java Quick Ref Cheat Sheet | `C` |
 
 ## Run Locally

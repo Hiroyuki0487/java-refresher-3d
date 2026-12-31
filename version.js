@@ -2,4 +2,4 @@
 // (same idea as Greed's version tag) so the title screen shows which
 // build is live. Hosted copies update automatically once the GitHub
 // -> Cloudflare auto-deploy is connected.
-export const JVM_ODYSSEY_VERSION = '1.0.1e';
+export const JVM_ODYSSEY_VERSION = '1.1.0';

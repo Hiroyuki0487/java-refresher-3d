@@ -70,6 +70,31 @@ export const ISLAND_LAYOUT = [
   }
 ];
 
+// Bridge geometry descriptors (no meshes) — single source of truth for
+// both the rendered bridges below and tap-to-move routing (pathfind.js).
+export function computeBridges(islands = ISLAND_LAYOUT) {
+  const bridges = [];
+  for (let idx = 0; idx < islands.length - 1; idx++) {
+    const isl = islands[idx];
+    const next = islands[idx + 1];
+    const [cx, cy, cz] = isl.center;
+    const dx = next.center[0] - cx;
+    const dz = next.center[2] - cz;
+    const totalLen = Math.hypot(dx, dz);
+    const startOff = isl.radius - 0.5;
+    const endOff = next.radius - 0.5;
+    bridges.push({
+      from: idx,
+      to: idx + 1,
+      start: [cx + (dx / totalLen) * startOff, cy, cz + (dz / totalLen) * startOff],
+      end: [next.center[0] - (dx / totalLen) * endOff, next.center[1], next.center[2] - (dz / totalLen) * endOff],
+      width: 2.3,
+      color: isl.accent,
+    });
+  }
+  return bridges;
+}
+
 export function buildWorld(engine, districts) {
   const geoBox = engine.getGeometry('box', () => Geometry.box(1, 1, 1));
   const geoOct = engine.getGeometry('oct', () => Geometry.octahedron(0.85));
@@ -454,13 +479,8 @@ export function buildWorld(engine, districts) {
         bridgeMeshes.push(m);
       }
       bridges.push({
-        from: idx,
-        to: idx + 1,
-        start: [cx + (dx/totalLen)*startOff, cy, cz + (dz/totalLen)*startOff],
-        end: [next.center[0] - (dx/totalLen)*endOff, next.center[1], next.center[2] - (dz/totalLen)*endOff],
-        width: 2.3,
+        ...computeBridges()[idx],
         meshes: bridgeMeshes,
-        color: isl.accent,
       });
     }
   });
@@ -516,8 +536,38 @@ export function buildWorld(engine, districts) {
     }),
   };
 
+  // Tap-to-move path markers: pooled dots + destination ring, hidden
+  // until game.js lays out a route. Pooled so showing a path allocates
+  // nothing per frame (phone-friendly).
+  const pathDots = [];
+  for (let i = 0; i < 56; i++) {
+    const dot = engine.addMesh({
+      geo: geoDisc,
+      scale: [0.34, 1, 0.34],
+      color: [0.45, 0.95, 1.0],
+      emissive: [0.2, 0.55, 0.65],
+      alpha: 0.85,
+      shininess: 0,
+      rim: 0,
+    });
+    dot.visible = false;
+    pathDots.push(dot);
+  }
+  const destRing = engine.addMesh({
+    geo: geoRing,
+    scale: [1.1, 1, 1.1],
+    color: [0.45, 0.95, 1.0],
+    emissive: [0.25, 0.6, 0.7],
+    alpha: 0.95,
+    shininess: 0,
+    rim: 0,
+  });
+  destRing.visible = false;
+
   return {
     islands: ISLAND_LAYOUT,
+    pathDots,
+    destRing,
     islandLabels,
     nodes,
     bridges,
