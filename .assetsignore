@@ -1,0 +1,5 @@
+# Not needed by the running game — keep them out of the upload where supported.
+tests/
+DEPLOY.md
+README.md
+wrangler.toml

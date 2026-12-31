@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>JVM Odyssey — 3D Java Refresher Game</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <canvas id="glCanvas"></canvas>
+
+  <!-- Title / Landing Overlay over live 3D rotating archipelago -->
+  <div id="titleOverlay" class="title-overlay">
+    <div class="title-card">
+      <div class="brand-badge">☕ JAVA 8 → 21 • 3D INTERACTIVE REFRESHER</div>
+      <h1 class="game-title">JVM <span>ODYSSEY</span></h1>
+      <p class="game-subtitle">
+        Explore 5 floating islands, debug real production incidents, defeat corrupted JVM cores, and sharpen your Java instincts back to principal level.
+      </p>
+
+      <!-- Player profile picker: custom display name, per-profile saves -->
+      <div class="profile-section" id="profileSection">
+        <div class="profile-greeting" id="profileGreeting">Pick a name to begin your odyssey.</div>
+        <div class="profile-list" id="profileList"></div>
+        <div class="profile-create-row">
+          <input id="profileNameInput" class="profile-name-input" type="text" maxlength="24"
+                 placeholder="Custom name (e.g. Hiro)" autocomplete="off" spellcheck="false" />
+          <button id="profileCreateBtn" class="btn btn-primary btn-sm">+ New Profile</button>
+          <button id="profileEditCancelBtn" class="btn btn-ghost btn-sm hidden">Cancel</button>
+        </div>
+        <div class="profile-hint" id="profileHint"></div>
+        <div class="profile-io-row">
+          <button id="profileExportBtn" class="btn btn-ghost btn-sm">⬇ Export Save</button>
+          <button id="profileImportBtn" class="btn btn-ghost btn-sm">⬆ Import Save</button>
+          <input id="profileImportFile" type="file" accept=".json,application/json" class="hidden" />
+        </div>
+      </div>
+      <div class="title-stats" id="titleStats">
+        <div class="stat-chip"><strong>5</strong> Islands</div>
+        <div class="stat-chip"><strong>135</strong> Total Challenges</div>
+        <div class="stat-chip"><strong>3</strong> Tracks</div>
+      </div>
+      <div class="track-picker" id="titleTrackPicker">
+        <button class="track-btn active" data-track="beginner">
+          <span class="track-title">🌱 New / Returning</span>
+          <span class="track-sub">Variables, loops, OOP & lessons</span>
+        </button>
+        <button class="track-btn" data-track="fullstack">
+          <span class="track-title">🌐 Full-Stack Java</span>
+          <span class="track-sub">REST, Spring, SQL, React & Docker</span>
+        </button>
+        <button class="track-btn" data-track="pro">
+          <span class="track-title">🔥 Pro Refresher</span>
+          <span class="track-sub">Internals, concurrency, GC & 21</span>
+        </button>
+      </div>
+      <div class="title-actions">
+        <button id="startBtn" class="btn btn-primary btn-lg">Enter Archipelago →</button>
+        <button id="startDiagBtn" class="btn btn-amber btn-lg">🎯 Skill Check</button>
+        <button id="quickRefStartBtn" class="btn btn-ghost">Quick Ref</button>
+      </div>
+      <div class="controls-mini">
+        <span><kbd>WASD</kbd> Move</span>
+        <span><kbd>Space</kbd> Jump</span>
+        <span><kbd>Shift</kbd> Dash</span>
+        <span><kbd>Drag</kbd> Orbit</span>
+        <span><kbd>Click</kbd> Any Crystal</span>
+      </div>
+      <div class="controls-touch">
+        <span>🕹 Left thumb moves</span>
+        <span>Drag to orbit</span>
+        <span>Pinch to zoom</span>
+        <span>Tap a crystal</span>
+        <span>↻ Landscape plays best</span>
+      </div>
+    </div>
+    <div class="version-tag" id="versionTag"></div>
+  </div>
+
+  <!-- Minimal Active Gameplay HUD -->
+  <div id="hud" class="hud hidden">
+    <div class="hud-left">
+      <div class="hud-card profile-card">
+        <div class="player-name" id="hudPlayerName">👤 Player</div>
+        <div class="rank-row">
+          <span class="rank-dot" id="rankDot"></span>
+          <span class="rank-name" id="rankName">Rusty Dev</span>
+          <span class="streak-pill hidden" id="streakPill">🔥 <span id="streakVal">0</span></span>
+        </div>
+        <div class="xp-bar-wrap">
+          <div class="xp-bar-fill" id="xpBarFill"></div>
+        </div>
+        <div class="xp-meta">
+          <span id="xpText">0 XP</span>
+          <span id="masteryText">0/30 Nodes • 0/5 Bosses</span>
+        </div>
+      </div>
+      <div class="district-pill" id="districtPill">
+        <span class="district-dot" id="districtDot"></span>
+        <span id="districtName">Syntax & Types Grove</span>
+      </div>
+    </div>
+
+    <div class="hud-right">
+      <button id="btnProfile" class="hud-btn profile-btn" title="Switch player profile">
+        👤 <span id="btnProfileLabel">Player</span>
+      </button>
+      <button id="btnPlan" class="hud-btn plan-btn" title="Personalized Skill Check & Study Plan (P)">
+        🧭 <span id="btnPlanLabel">Skill Check</span>
+      </button>
+      <button id="btnTrack" class="hud-btn track-pill-btn" title="Cycle tracks: Beginner → Full-Stack → Pro">
+        🌱 Beginner
+      </button>
+      <button id="btnReview" class="hud-btn review-btn hidden" title="Review missed questions">
+        ⟳ Review <span id="reviewCount" class="badge-count">0</span>
+      </button>
+      <button id="btnMap" class="hud-btn" title="District Map & Fast Travel (M)">
+        🗺 Map <kbd>M</kbd>
+      </button>
+      <button id="btnCheat" class="hud-btn" title="Java 8 → 21 Quick Ref (C)">
+        📘 Quick Ref <kbd>C</kbd>
+      </button>
+      <button id="btnMute" class="hud-btn icon-btn" title="Toggle Sound">🔊</button>
+    </div>
+
+    <!-- Contextual interaction prompt when near a monolith or boss -->
+    <div id="interactPrompt" class="interact-prompt hidden">
+      <kbd>F</kbd>
+      <span id="interactText">Inspect Monolith</span>
+      <span class="interact-sub" id="interactSub">Click or press F</span>
+    </div>
+
+    <!-- Compact key hint strip -->
+    <div class="hud-bottom-left">
+      <kbd>WASD</kbd> Move &nbsp;•&nbsp; <kbd>Space</kbd> Jump &nbsp;•&nbsp; <kbd>Shift</kbd> Dash &nbsp;•&nbsp; <kbd>Q/E</kbd> or Drag Orbit &nbsp;•&nbsp; Click any 3D node
+    </div>
+
+    <!-- Toast notification -->
+    <div id="toast" class="toast hidden"></div>
+  </div>
+
+  <!-- Touch controls: shown by JS/CSS only on coarse-pointer devices in play mode -->
+  <div id="touchControls" class="touch-controls hidden" aria-hidden="true">
+    <div id="touchJoystick" class="touch-joystick" role="application" aria-label="Move joystick">
+      <div class="touch-joystick-ring"></div>
+      <div id="touchJoystickNub" class="touch-joystick-nub"></div>
+      <span class="touch-joystick-label">MOVE</span>
+    </div>
+    <div class="touch-rotate-hint" id="touchRotateHint">↻ Landscape plays best</div>
+    <div class="touch-actions">
+      <button id="touchInteractBtn" class="touch-btn touch-btn-interact hidden" type="button" aria-label="Interact">✦<span>Open</span></button>
+      <button id="touchDashBtn" class="touch-btn touch-btn-dash" type="button" aria-label="Dash">≫<span>Dash</span></button>
+      <button id="touchJumpBtn" class="touch-btn touch-btn-jump" type="button" aria-label="Jump">⬆<span>Jump</span></button>
+    </div>
+  </div>
+
+  <!-- Challenge / Boss Modal -->
+  <div id="modalBackdrop" class="modal-backdrop hidden">
+    <div class="modal-card" id="challengeModal">
+      <div class="modal-header">
+        <div>
+          <div class="modal-tags">
+            <span class="tag-pill" id="modalDistrictTag">Syntax & Types</span>
+            <span class="tag-pill tag-type" id="modalTypeTag">Output Prediction</span>
+            <span class="tag-pill tag-xp" id="modalXpTag">+120 XP</span>
+            <span class="tag-pill tag-rephrase hidden" id="modalRephraseTag" title="This review question was reworded by AI — same concept, fresh wording">↻ rephrased</span>
+          </div>
+          <h2 id="modalTitle">Challenge Title</h2>
+        </div>
+        <button id="modalCloseBtn" class="close-btn" title="Close (Esc)">✕</button>
+      </div>
+
+      <!-- Boss HP bar (shown only for boss incidents) -->
+      <div id="bossBar" class="boss-bar hidden">
+        <div class="boss-bar-label">
+          <span>⚠ CORRUPTED CORE INTEGRITY</span>
+          <span id="bossStageText">Stage 1 / 3</span>
+        </div>
+        <div class="boss-hp-cells" id="bossHpCells">
+          <div class="hp-cell active"></div>
+          <div class="hp-cell active"></div>
+          <div class="hp-cell active"></div>
+        </div>
+      </div>
+
+      <div id="lessonBox" class="lesson-box hidden">
+        <span class="lesson-label">📖 QUICK LESSON</span>
+        <span id="lessonText"></span>
+      </div>
+
+      <p id="modalPrompt" class="modal-prompt"></p>
+
+      <!-- Syntax-highlighted interactive Java code block -->
+      <div class="code-container" id="codeContainer">
+        <div class="code-header">
+          <span class="code-dots"><i></i><i></i><i></i></span>
+          <span class="code-filename" id="codeFilename">Solution.java</span>
+          <span class="code-hint-inline" id="codeModeHint"></span>
+        </div>
+        <pre class="code-block" id="codeBlock"></pre>
+      </div>
+
+      <!-- Dynamic Answer Input Area (MCQ / Fill / Bug status) -->
+      <div id="answerArea" class="answer-area"></div>
+
+      <!-- Feedback Box after submitting -->
+      <div id="feedbackBox" class="feedback-box hidden">
+        <div class="feedback-head">
+          <span id="feedbackVerdict" class="feedback-verdict">✓ Correct!</span>
+          <span id="feedbackXpDelta" class="feedback-xp"></span>
+        </div>
+        <p id="feedbackExplanation" class="feedback-text"></p>
+        <div id="feedbackRankUp" class="feedback-rankup hidden"></div>
+        <div id="feedbackTip" class="feedback-tip hidden"></div>
+        <div class="feedback-actions">
+          <button id="feedbackContinueBtn" class="btn btn-primary">Continue →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- District Map / Fast Travel Modal -->
+  <div id="mapBackdrop" class="modal-backdrop hidden">
+    <div class="modal-card map-card">
+      <div class="modal-header">
+        <div>
+          <div class="modal-tags"><span class="tag-pill">ARCHIPELAGO NAVIGATION</span></div>
+          <h2>Fast Travel & Mastery Map</h2>
+        </div>
+        <button id="mapCloseBtn" class="close-btn">✕</button>
+      </div>
+      <p class="modal-prompt">Jump straight to any district — tackle the topics you're rustiest on, or play them in order.</p>
+      <div id="mapGrid" class="map-grid"></div>
+      <div class="map-footer">
+        <button id="resetProgressBtn" class="btn btn-danger-ghost">Reset Save Progress</button>
+        <button id="mapDoneBtn" class="btn btn-ghost">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Java 8 -> 21 Quick Ref Cheat Sheet Drawer -->
+  <aside id="cheatDrawer" class="cheat-drawer hidden">
+    <div class="cheat-header">
+      <div>
+        <div class="brand-badge small">QUICK REF</div>
+        <h3 id="cheatTitle">Java Basics Cheat Sheet</h3>
+      </div>
+      <button id="cheatCloseBtn" class="close-btn">✕</button>
+    </div>
+    <div id="cheatTabs" class="cheat-tabs"></div>
+    <div id="cheatContent" class="cheat-content"></div>
+  </aside>
+
+  <!-- Diagnostic Skill Check Modal -->
+  <div id="diagBackdrop" class="modal-backdrop hidden">
+    <div class="modal-card diag-card">
+      <div class="modal-header">
+        <div>
+          <div class="modal-tags">
+            <span class="tag-pill tag-xp" id="diagTopTag">ADAPTIVE SKILL CHECK</span>
+            <span class="tag-pill" id="diagProgressTag">1 / 9</span>
+          </div>
+          <h2 id="diagTitle">Quick Placement Check</h2>
+        </div>
+        <button id="diagCloseBtn" class="close-btn" title="Close (Esc)">✕</button>
+      </div>
+
+      <div class="diag-progress-bar">
+        <div class="diag-progress-fill" id="diagProgressFill"></div>
+      </div>
+
+      <div id="diagQuestionView">
+        <p id="diagPrompt" class="modal-prompt"></p>
+        <div class="code-container" id="diagCodeWrap">
+          <div class="code-header">
+            <span class="code-dots"><i></i><i></i><i></i></span>
+            <span class="code-filename" id="diagAreaLabel">Core Java</span>
+          </div>
+          <pre class="code-block" id="diagCode"></pre>
+        </div>
+        <div id="diagOptions" class="options-grid"></div>
+        <div class="diag-footer-row">
+          <button id="diagIdkBtn" class="btn btn-ghost">Not sure yet — no worries, save for my plan →</button>
+        </div>
+      </div>
+
+      <div id="diagResultView" class="hidden">
+        <div class="diag-profile-banner">
+          <div>
+            <div class="brand-badge small" id="diagProfileBadge">GREAT FOUNDATION</div>
+            <h3 id="diagScoreHeadline">Nice check-in — your custom path is ready!</h3>
+            <p id="diagSummaryText"></p>
+            <div id="diagCoachNote" class="coach-note"></div>
+          </div>
+        </div>
+
+        <div class="diag-bars" id="diagBars"></div>
+
+        <div class="pace-picker-label">Choose how you want to customize the game:</div>
+        <div class="pace-picker" id="diagPacePicker">
+          <button class="pace-card active" data-pace="fast">
+            <span class="pace-title">⚡ Fast-Track Plan</span>
+            <span class="pace-sub">Laser-focused on your top weak spots (up to 8 golden ★ FOCUS steps) to get back up to speed ASAP.</span>
+          </button>
+          <button class="pace-card" data-pace="steady">
+            <span class="pace-title">🌿 Steady Guided Pace</span>
+            <span class="pace-sub">Gentle step-by-step path (up to 12 steps) with Quick Lessons and auto-hints turned on to rebuild confidence.</span>
+          </button>
+        </div>
+
+        <div id="diagPlanPreview" class="diag-plan-preview"></div>
+
+        <div class="diag-result-actions">
+          <button id="diagRetakeBtn" class="btn btn-ghost">Retake</button>
+          <button id="diagApplyBtn" class="btn btn-primary btn-lg">Start My Custom Plan →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Personalized Study Plan Drawer (P) -->
+  <aside id="planDrawer" class="cheat-drawer plan-drawer hidden">
+    <div class="cheat-header">
+      <div>
+        <div class="brand-badge small" id="planProfileBadge">PERSONAL PLAN</div>
+        <h3 id="planDrawerTitle">Your Custom Roadmap</h3>
+      </div>
+      <button id="planCloseBtn" class="close-btn">✕</button>
+    </div>
+    <p id="planDrawerSummary" class="plan-summary"></p>
+    <div class="plan-progress-row">
+      <div class="xp-bar-wrap" style="flex:1;margin:0">
+        <div class="xp-bar-fill" id="planProgressFill"></div>
+      </div>
+      <span id="planProgressText" class="plan-progress-txt">0 / 0</span>
+    </div>
+    <div class="plan-pace-row">
+      <button id="planPaceFast" class="cheat-tab active">⚡ Fast-Track</button>
+      <button id="planPaceSteady" class="cheat-tab">🌿 Steady Pace</button>
+      <button id="planNextBtn" class="btn btn-primary btn-sm" style="margin-left:auto">Next Step →</button>
+    </div>
+    <div id="planStepsList" class="cheat-content"></div>
+    <div class="plan-footer">
+      <button id="planRetakeBtn" class="btn btn-ghost btn-sm">🎯 Retake Check</button>
+      <button id="planClearBtn" class="btn btn-danger-ghost btn-sm">Clear Plan</button>
+    </div>
+  </aside>
+
+  <!-- Victory Modal (all 5 bosses cleared) -->
+  <div id="victoryBackdrop" class="modal-backdrop hidden">
+    <div class="modal-card victory-card">
+      <div class="brand-badge">🏆 ARCHIPELAGO RESTORED</div>
+      <h2>Principal Java Architect Unlocked!</h2>
+      <p class="modal-prompt">You defeated all 5 corrupted JVM Cores and shook off the rust like a pro. Keep practicing weak spots anytime from the Review queue!</p>
+      <div id="victoryStats" class="title-stats"></div>
+      <div class="title-actions">
+        <button id="victoryCloseBtn" class="btn btn-primary">Keep Exploring</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="game.js"></script>
+</body>
+</html>
