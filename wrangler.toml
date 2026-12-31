@@ -1,5 +1,5 @@
 # JVM Odyssey on Cloudflare Pages — private/unlisted, free tier.
-# Deploy:  npx wrangler pages deploy . --project-name java3d
+# Deploy: automatic via GitHub push to main (see DEPLOY.md)
 # Full walkthrough in DEPLOY.md. Do not commit any secrets here —
 # there are none: Workers AI uses a binding, not an API key.
 
