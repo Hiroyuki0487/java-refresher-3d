@@ -118,17 +118,55 @@ export function buildPrompt(question) {
   ];
 }
 
-// Pull a JSON object out of model output (tolerates code fences / chatter).
+// Simpler fallback ask: reword ONLY the prompt. Options/code stay original
+// (options get shuffled in validation), so there is almost nothing to break.
+export function buildSimplePrompt(question) {
+  return [
+    {
+      role: 'system',
+      content: 'You rewrite quiz questions. Reply with ONLY a JSON object, no markdown, no commentary.',
+    },
+    {
+      role: 'user',
+      content: [
+        'Reword this Java quiz question prompt. Same concept, same difficulty, different wording.',
+        'Do NOT include the answer or a hint. Keep it one or two sentences.',
+        'Reply with exactly: {"prompt": "<reworded prompt>"}',
+        '',
+        `Original prompt: ${JSON.stringify(question.prompt)}`,
+      ].join('\n'),
+    },
+  ];
+}
+
+// Pull a JSON object out of model output (tolerates code fences / chatter /
+// trailing commas / an already-parsed object from Workers AI).
 export function extractJson(text) {
+  if (text && typeof text === 'object') return text;
   if (typeof text !== 'string') return null;
   const start = text.indexOf('{');
   const end = text.lastIndexOf('}');
   if (start < 0 || end <= start) return null;
+  const slice = text.slice(start, end + 1);
   try {
-    return JSON.parse(text.slice(start, end + 1));
+    return JSON.parse(slice);
   } catch {
-    return null;
+    try {
+      return JSON.parse(slice.replace(/,\s*([}\]])/g, '$1'));
+    } catch {
+      return null;
+    }
   }
+}
+
+function shuffledIndices(n) {
+  const idx = [...Array(n).keys()];
+  for (let i = idx.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [idx[i], idx[j]] = [idx[j], idx[i]];
+  }
+  if (n > 1 && idx.every((v, i) => v === i)) [idx[0], idx[1]] = [idx[1], idx[0]];
+  return idx;
 }
 
 // Validate the model's rewrite against the original. Returns the clean
@@ -142,32 +180,43 @@ export function validateModelOutput(original, candidate) {
     return { prompt: candidate.prompt.trim() };
   }
 
-  if (!isSaneString(candidate.prompt, MAX_PROMPT_LEN)) return null;
-  if (typeof candidate.code !== 'string' || candidate.code.length > MAX_CODE_LEN) return null;
-  if (original.code && !candidate.code.trim()) return null;
-  if (!Array.isArray(candidate.options)) return null;
-  if (candidate.options.length !== original.options.length) return null;
-  if (!candidate.options.every(o => isSaneString(o, MAX_OPTION_LEN))) return null;
+  const prompt = candidate.prompt ?? candidate.question ?? candidate.rewordedPrompt;
+  if (!isSaneString(prompt, MAX_PROMPT_LEN)) return null;
+  // Code: use the model's only if present and sane; otherwise keep original.
+  // (Live 8B output often drops/mangles code — that must not kill the rephrase.)
+  const code = (typeof candidate.code === 'string' && candidate.code.trim()
+    && candidate.code.length <= MAX_CODE_LEN) ? candidate.code : (original.code || '');
 
-  const options = candidate.options.map(o => o.trim());
-  const normalized = options.map(normalizeText);
-  if (new Set(normalized).size !== normalized.length) return null;
-
-  // The model must hand back the correct answer text, and it must be the
-  // original correct answer — this is the anchor that keeps the rewrite
-  // honest. The answer index is derived from it, never trusted directly.
   const originalCorrect = normalizeText(original.options[original.answer]);
-  if (normalizeText(candidate.correctAnswerText) !== originalCorrect) return null;
+
+  // Options: use the model's only if they are fully valid AND still contain
+  // the original correct answer exactly once. Otherwise fall back to the
+  // original options, shuffled server-side — prompt reword + new order still
+  // defeats recognition, and the correct answer can never drift.
+  let options = null;
+  const rawOptions = candidate.options ?? candidate.choices;
+  if (Array.isArray(rawOptions) && rawOptions.length === original.options.length
+    && rawOptions.every(o => isSaneString(o, MAX_OPTION_LEN))) {
+    const trimmed = rawOptions.map(o => o.trim());
+    const normalized = trimmed.map(normalizeText);
+    if (new Set(normalized).size === normalized.length
+      && normalized.filter(o => o === originalCorrect).length === 1) {
+      options = trimmed;
+    }
+  }
+  if (!options) {
+    options = shuffledIndices(original.options.length).map(i => original.options[i]);
+  }
+  const normalized = options.map(normalizeText);
   const answer = normalized.indexOf(originalCorrect);
   if (answer < 0) return null;
-  if (normalized.filter(o => o === originalCorrect).length !== 1) return null;
 
-  const samePrompt = normalizeText(candidate.prompt) === normalizeText(original.prompt);
+  const samePrompt = normalizeText(prompt) === normalizeText(original.prompt);
   const sameOrder = normalized.every((o, i) => o === normalizeText(original.options[i]));
-  const sameCode = normalizeText(candidate.code) === normalizeText(original.code || '');
+  const sameCode = normalizeText(code) === normalizeText(original.code || '');
   if (samePrompt && sameOrder && sameCode) return null; // echo, not a rephrase
 
-  return { prompt: candidate.prompt.trim(), code: candidate.code, options, answer };
+  return { prompt: prompt.trim(), code, options, answer };
 }
 
 export async function onRequestPost(context) {
@@ -219,24 +268,22 @@ export async function onRequestPost(context) {
     return jsonResponse({ error: 'AI binding not configured' }, 503);
   }
 
-  let result;
-  try {
-    result = await env.AI.run(MODEL, {
-      messages: buildPrompt(question),
-      temperature: 0.6,
-      max_tokens: 700,
-    });
-  } catch {
-    // Includes daily free-quota exhaustion — client falls back quietly.
-    return jsonResponse({ error: 'AI unavailable' }, 503);
+  // Two attempts: full rewrite first, then a simpler prompt-only ask.
+  // The small model fails the complex format often; prompt-only is reliable
+  // and validation falls back to shuffled original options.
+  const attempts = [buildPrompt(question), buildSimplePrompt(question)];
+  for (const messages of attempts) {
+    let result;
+    try {
+      result = await env.AI.run(MODEL, { messages, temperature: 0.45, max_tokens: 700 });
+    } catch {
+      // Includes daily free-quota exhaustion — client falls back quietly.
+      return jsonResponse({ error: 'AI unavailable' }, 503);
+    }
+    const rephrased = validateModelOutput(question, extractJson(result?.response ?? result));
+    if (rephrased) return jsonResponse({ question: rephrased });
   }
-
-  const candidate = extractJson(result?.response);
-  const rephrased = validateModelOutput(question, candidate);
-  if (!rephrased) {
-    return jsonResponse({ error: 'rephrase failed validation' }, 422);
-  }
-  return jsonResponse({ question: rephrased });
+  return jsonResponse({ error: 'rephrase failed validation' }, 422);
 }
 
 // Anything that isn't POST gets a clean 405 (Pages routes other methods

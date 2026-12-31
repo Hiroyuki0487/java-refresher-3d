@@ -246,7 +246,7 @@ await check('worker extractJson tolerates fences/chatter', () => {
   assert.equal(extractJson('no json here'), null);
 });
 
-await check('worker validateModelOutput anchors on correctAnswerText', () => {
+await check('worker validateModelOutput anchors correct answer, falls back to shuffled originals', () => {
   const good = {
     prompt: 'Reworded?', code: 'Integer x = 127;\nInteger y = 127;\nSystem.out.println(x == y);',
     options: ['false', 'null', 'true', 'It does not compile'],
@@ -254,8 +254,14 @@ await check('worker validateModelOutput anchors on correctAnswerText', () => {
   };
   const out = validateModelOutput(mcq, good);
   assert.equal(out.answer, 2);
-  assert.equal(validateModelOutput(mcq, { ...good, correctAnswerText: 'false' }), null);
-  assert.equal(validateModelOutput(mcq, { ...good, options: ['false', 'null', 'yes', 'x'] }), null);
+  // Model options missing the correct answer -> original options shuffled, answer still true
+  const fb = validateModelOutput(mcq, { ...good, options: ['false', 'null', 'yes', 'x'] });
+  assert.equal(fb.options[fb.answer], 'true');
+  assert.deepEqual([...fb.options].sort(), [...mcq.options].sort());
+  // Prompt-only output (simple retry) also works
+  const po = validateModelOutput(mcq, { prompt: 'Totally reworded prompt?' });
+  assert.equal(po.options[po.answer], 'true');
+  assert.equal(po.code, mcq.code);
   assert.equal(validateModelOutput(fill, { prompt: 'Reworded fill prompt?' }).prompt, 'Reworded fill prompt?');
 });
 
@@ -297,7 +303,8 @@ await check('worker guards: method, origin, bad json, bug kind, missing AI, quot
   assert.equal((await onRequestPost({ request: mockRequest(buildRephrasePayload(mcq)), env: {} })).status, 503);
   const quotaEnv = { AI: { run: async () => { throw new Error('quota'); } } };
   assert.equal((await onRequestPost({ request: mockRequest(buildRephrasePayload(mcq)), env: quotaEnv })).status, 503);
-  assert.equal((await onRequestPost({ request: mockRequest(buildRephrasePayload(mcq)), env })).status, 422); // model output invalid for mcq
+  const echoEnv = { AI: { run: async () => ({ response: JSON.stringify({ prompt: mcq.prompt, code: mcq.code, options: mcq.options }) }) } };
+  assert.equal((await onRequestPost({ request: mockRequest(buildRephrasePayload(mcq)), env: echoEnv })).status, 422); // echo, not a rephrase
   const big = mockRequest('x'.repeat(20 * 1024));
   assert.equal((await onRequestPost({ request: big, env })).status, 413);
 });
